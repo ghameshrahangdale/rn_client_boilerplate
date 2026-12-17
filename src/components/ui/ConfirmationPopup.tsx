@@ -1,11 +1,7 @@
 import React from 'react';
-import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
-import { theme } from '../../config/theme'; 
+import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
+
 interface ConfirmationPopupProps {
   visible: boolean;
   title?: string;
@@ -25,62 +21,44 @@ const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const { colors } = useTheme();
+
   return (
     <Modal
       transparent
       visible={visible}
       animationType="fade"
       statusBarTranslucent
+      onRequestClose={onCancel}
     >
-      <View className="flex-1 bg-black/50 items-center justify-center px-6">
-        <View className="w-full rounded-2xl bg-white p-5">
-          
-          {/* Title */}
-          <Text
-            className="text-lg mb-2 font-rubik-semibold"
-            style={{
-              color: theme.text,
-            }}
-          >
-            {title}
-          </Text>
+      <View style={styles.backdrop}>
+        <View
+          style={[
+            styles.dialog,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
 
-          {/* Message */}
-          <Text
-            className="text-sm mb-5 font-rubik"
-            style={{
-              color: theme.text,
-            }}
-          >
+          <Text style={[styles.message, { color: colors.textSecondary }]}>
             {message}
           </Text>
 
-          {/* Actions */}
-          <View className="flex-row justify-end space-x-3">
-            <TouchableOpacity
-              onPress={onCancel}
-              className="px-4 py-2 rounded-lg"
-            >
-              <Text
-                className="font-rubik-medium"
-                style={{
-                  color: theme.text,
-                }}
-              >
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={onCancel} style={styles.cancelButton}>
+              <Text style={[styles.cancelText, { color: colors.text }]}>
                 {cancelText}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={onConfirm}
-              className="px-4 py-2 rounded-lg"
-              style={{ backgroundColor: theme.primary }}
+              style={[
+                styles.confirmButton,
+                { backgroundColor: colors.primary },
+              ]}
             >
-              <Text
-                className="text-white font-rubik-medium"
-              >
-                {confirmText}
-              </Text>
+              <Text style={styles.confirmText}>{confirmText}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -88,5 +66,53 @@ const ConfirmationPopup: React.FC<ConfirmationPopupProps> = ({
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  dialog: {
+    width: '100%',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  title: {
+    fontSize: 18,
+    marginBottom: 8,
+    fontFamily: 'Rubik-SemiBold',
+  },
+  message: {
+    fontSize: 14,
+    marginBottom: 20,
+    fontFamily: 'Rubik-Regular',
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+  cancelButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  cancelText: {
+    fontFamily: 'Rubik-Medium',
+  },
+  confirmButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  confirmText: {
+    color: '#FFFFFF',
+    fontFamily: 'Rubik-Medium',
+  },
+});
 
 export default ConfirmationPopup;

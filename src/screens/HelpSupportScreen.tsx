@@ -6,27 +6,32 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
+  StyleSheet,
 } from 'react-native';
-import { useTheme } from '../context/ThemeContext';
-import Header from '../components/ui/Header';
 import Feather from 'react-native-vector-icons/Feather';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
-import contactConfig from '../config/contact.config';
+import { useTheme } from '../context/ThemeContext';
+import { useAppSelector } from '../store/hooks';
+import Header from '../components/ui/Header';
+import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
+import contactConfig from '../config/contact.config';
+import { validateEmail, validateRequired } from '../utils/validation';
+import { withAlpha } from '../utils/color';
 
 const HelpSupportScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { user } = useSelector((state: RootState) => state.auth);
-  const [photoURL] = useState(user?.photoURL || '');
+  const { user } = useAppSelector(state => state.auth);
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState(user?.displayName || '');
+  const [email, setEmail] = useState(user?.email || '');
   const [message, setMessage] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const handleEmailPress = async () => {
-    if (!contactConfig.email) return;
+    if (!contactConfig.email) {
+      return;
+    }
     try {
       await Linking.openURL(`mailto:${contactConfig.email}`);
     } catch {
@@ -35,7 +40,9 @@ const HelpSupportScreen: React.FC = () => {
   };
 
   const handleWebsitePress = async () => {
-    if (!contactConfig.website) return;
+    if (!contactConfig.website) {
+      return;
+    }
     try {
       await Linking.openURL(contactConfig.website);
     } catch {
@@ -44,103 +51,156 @@ const HelpSupportScreen: React.FC = () => {
   };
 
   const handleSubmitQuery = () => {
-    if (!name || !email || !message) {
-      Alert.alert('Validation', 'Please fill all fields');
+    const nextErrors: Record<string, string> = {};
+    const nameErr = validateRequired(name, 'Your name');
+    const emailErr = validateEmail(email);
+    const msgErr = validateRequired(message, 'Message');
+
+    if (nameErr) {
+      nextErrors.name = nameErr;
+    }
+    if (emailErr) {
+      nextErrors.email = emailErr;
+    }
+    if (msgErr) {
+      nextErrors.message = msgErr;
+    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
     Alert.alert('Submitted', 'Your query has been submitted successfully');
-    setName('');
-    setEmail('');
     setMessage('');
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <Header title="Help & Support" avatarImageUrl={photoURL || undefined} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Header
+        title="Help & Support"
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        {/* Contact Card */}
-        {(contactConfig.email ||
-          contactConfig.website ||
-          contactConfig.phone ||
-          contactConfig.address) && (
-          <View className="bg-white rounded-2xl p-5 shadow-sm mb-6">
-            <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {contactConfig.email ||
+        contactConfig.website ||
+        contactConfig.phone ||
+        contactConfig.address ? (
+          <Card style={styles.contactCard}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Contact {contactConfig.brandName}
             </Text>
 
-            {contactConfig.email && (
+            {contactConfig.email ? (
               <ContactRow
                 icon="mail"
                 label="Email"
                 value={contactConfig.email}
                 color={colors.primary}
+                textColor={colors.text}
+                labelColor={colors.textSecondary}
+                borderColor={colors.border}
                 onPress={handleEmailPress}
               />
-            )}
+            ) : null}
 
-            {contactConfig.website && (
+            {contactConfig.website ? (
               <ContactRow
                 icon="globe"
                 label="Website"
                 value={contactConfig.website}
                 color={colors.primary}
+                textColor={colors.text}
+                labelColor={colors.textSecondary}
+                borderColor={colors.border}
                 onPress={handleWebsitePress}
               />
-            )}
+            ) : null}
 
-            {contactConfig.phone && (
+            {contactConfig.phone ? (
               <ContactRow
                 icon="phone"
                 label="Mobile"
                 value={contactConfig.phone}
                 color={colors.primary}
+                textColor={colors.text}
+                labelColor={colors.textSecondary}
+                borderColor={colors.border}
               />
-            )}
+            ) : null}
 
-            {contactConfig.address && (
+            {contactConfig.address ? (
               <ContactRow
                 icon="map-pin"
                 label="Address"
                 value={contactConfig.address}
                 color={colors.primary}
+                textColor={colors.text}
+                labelColor={colors.textSecondary}
+                borderColor={colors.border}
+                isLast
               />
-            )}
-          </View>
-        )}
+            ) : null}
+          </Card>
+        ) : null}
 
-        {/* Submit Query */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+        <Card>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Submit a Query
           </Text>
 
           <Input
             label="Your Name"
             value={name}
-            onChangeText={setName}
+            onChangeText={value => {
+              setName(value);
+              if (errors.name) {
+                setErrors(prev => ({ ...prev, name: '' }));
+              }
+            }}
             placeholder="Enter your full name"
+            autoCapitalize="words"
+            error={errors.name}
           />
 
           <Input
             label="Your Email"
             value={email}
-            onChangeText={setEmail}
+            onChangeText={value => {
+              setEmail(value);
+              if (errors.email) {
+                setErrors(prev => ({ ...prev, email: '' }));
+              }
+            }}
             placeholder="Enter your email"
             keyboardType="email-address"
+            error={errors.email}
           />
 
           <Input
             label="Message"
             value={message}
-            onChangeText={setMessage}
+            onChangeText={value => {
+              setMessage(value);
+              if (errors.message) {
+                setErrors(prev => ({ ...prev, message: '' }));
+              }
+            }}
             placeholder="Describe your issue"
-            className="mb-6"
+            multiline
+            numberOfLines={4}
+            error={errors.message}
           />
 
-          <Button title="Submit Query" onPress={handleSubmitQuery} />
-        </View>
+          <Button title="Submit Query" onPress={handleSubmitQuery} fullWidth />
+        </Card>
       </ScrollView>
     </View>
   );
@@ -151,7 +211,11 @@ interface ContactRowProps {
   label: string;
   value: string;
   color: string;
+  textColor: string;
+  labelColor: string;
+  borderColor: string;
   onPress?: () => void;
+  isLast?: boolean;
 }
 
 const ContactRow: React.FC<ContactRowProps> = ({
@@ -159,7 +223,11 @@ const ContactRow: React.FC<ContactRowProps> = ({
   label,
   value,
   color,
+  textColor,
+  labelColor,
+  borderColor,
   onPress,
+  isLast = false,
 }) => {
   const Wrapper = onPress ? TouchableOpacity : View;
 
@@ -167,21 +235,30 @@ const ContactRow: React.FC<ContactRowProps> = ({
     <Wrapper
       onPress={onPress}
       activeOpacity={0.7}
-      className="flex-row items-center py-4 border-b border-gray-200 last:border-b-0"
+      style={[
+        styles.contactRow,
+        !isLast && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: borderColor,
+        },
+      ]}
     >
       <View
-        className="w-10 h-10 rounded-full items-center justify-center mr-4"
-        style={{ backgroundColor: color + '15' }}
+        style={[
+          styles.iconCircle,
+          { backgroundColor: withAlpha(color, 0.12) },
+        ]}
       >
-        <Feather name={icon as any} size={20} color={color} />
+        <Feather name={icon} size={20} color={color} />
       </View>
 
-      <View className="flex-1">
-        <Text className="text-sm font-rubik text-gray-500">{label}</Text>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowLabel, { color: labelColor }]}>{label}</Text>
         <Text
-          className={`font-rubik-medium mt-0.5 ${
-            onPress ? 'text-blue-600' : 'text-gray-900'
-          }`}
+          style={[
+            styles.rowValue,
+            { color: onPress ? color : textColor },
+          ]}
         >
           {value}
         </Text>
@@ -189,5 +266,47 @@ const ContactRow: React.FC<ContactRowProps> = ({
     </Wrapper>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  contactCard: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  rowText: {
+    flex: 1,
+  },
+  rowLabel: {
+    fontSize: 13,
+    fontFamily: 'Rubik-Regular',
+  },
+  rowValue: {
+    fontFamily: 'Rubik-Medium',
+    marginTop: 2,
+    fontSize: 14,
+  },
+});
 
 export default HelpSupportScreen;

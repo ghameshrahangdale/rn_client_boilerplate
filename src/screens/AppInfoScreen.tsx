@@ -1,31 +1,45 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-import { useTheme } from '../context/ThemeContext';
-import Header from '../components/ui/Header';
+import React from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+} from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
 import {
   getVersion,
   getApplicationName,
   getBundleId,
 } from 'react-native-device-info';
 import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../context/ThemeContext';
+import { useAppSelector } from '../store/hooks';
+import { AppStackNavProp } from '../navigation/types';
+import Header from '../components/ui/Header';
+import Card from '../components/ui/Card';
+import { withAlpha } from '../utils/color';
 
 const AppInfoScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { user } = useSelector((state: RootState) => state.auth);
-  const [photoURL] = useState(user?.photoURL || '');
-  const navigation = useNavigation<any>(); // type loosely for simplicity
+  const { user } = useAppSelector(state => state.auth);
+  const navigation = useNavigation<AppStackNavProp>();
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <Header title="App Info" avatarImageUrl={photoURL || undefined} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Header
+        title="App Info"
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        {/* Legal Information first */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm mb-6">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card style={styles.sectionCard}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             App & Legal
           </Text>
 
@@ -34,6 +48,9 @@ const AppInfoScreen: React.FC = () => {
             title="Privacy Policy"
             description="Learn how we protect your data"
             color={colors.primary}
+            textColor={colors.text}
+            subtitleColor={colors.textSecondary}
+            borderColor={colors.border}
             onPress={() => navigation.navigate('PrivacyPolicy')}
           />
 
@@ -42,6 +59,9 @@ const AppInfoScreen: React.FC = () => {
             title="Terms & Conditions"
             description="Review our terms of service"
             color={colors.primary}
+            textColor={colors.text}
+            subtitleColor={colors.textSecondary}
+            borderColor={colors.border}
             onPress={() => navigation.navigate('Terms')}
           />
 
@@ -50,29 +70,73 @@ const AppInfoScreen: React.FC = () => {
             title="Documentation"
             description="Explore guides and setup instructions"
             color={colors.primary}
+            textColor={colors.text}
+            subtitleColor={colors.textSecondary}
+            borderColor={colors.border}
+            isLast
             onPress={() => navigation.navigate('Documentation')}
           />
-        </View>
+        </Card>
 
-        {/* Application Info after legal */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+        <Card>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Application Information
           </Text>
 
-          <InfoRow label="App Name" value={getApplicationName()} />
-          <InfoRow label="Version" value={getVersion()} />
-          <InfoRow label="Package Name" value={getBundleId()} />
-        </View>
+          <InfoRow
+            label="App Name"
+            value={getApplicationName()}
+            labelColor={colors.textSecondary}
+            valueColor={colors.text}
+            borderColor={colors.border}
+          />
+          <InfoRow
+            label="Version"
+            value={getVersion()}
+            labelColor={colors.textSecondary}
+            valueColor={colors.text}
+            borderColor={colors.border}
+          />
+          <InfoRow
+            label="Package Name"
+            value={getBundleId()}
+            labelColor={colors.textSecondary}
+            valueColor={colors.text}
+            borderColor={colors.border}
+            isLast
+          />
+        </Card>
       </ScrollView>
     </View>
   );
 };
 
-const InfoRow = ({ label, value }: { label: string; value: string }) => (
-  <View className="flex-row py-3 border-b border-gray-200 last:border-b-0">
-    <Text className="text-gray-500 font-rubik flex-1">{label}</Text>
-    <Text className="font-rubik-medium text-gray-800">{value}</Text>
+const InfoRow = ({
+  label,
+  value,
+  labelColor,
+  valueColor,
+  borderColor,
+  isLast = false,
+}: {
+  label: string;
+  value: string;
+  labelColor: string;
+  valueColor: string;
+  borderColor: string;
+  isLast?: boolean;
+}) => (
+  <View
+    style={[
+      styles.infoRow,
+      !isLast && {
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: borderColor,
+      },
+    ]}
+  >
+    <Text style={[styles.infoLabel, { color: labelColor }]}>{label}</Text>
+    <Text style={[styles.infoValue, { color: valueColor }]}>{value}</Text>
   </View>
 );
 
@@ -81,13 +145,21 @@ const LegalRow = ({
   title,
   description,
   color,
+  textColor,
+  subtitleColor,
+  borderColor,
   onPress,
+  isLast = false,
 }: {
   icon: string;
   title: string;
   description: string;
   color: string;
+  textColor: string;
+  subtitleColor: string;
+  borderColor: string;
   onPress?: () => void;
+  isLast?: boolean;
 }) => {
   const Wrapper = onPress ? TouchableOpacity : View;
 
@@ -95,23 +167,83 @@ const LegalRow = ({
     <Wrapper
       onPress={onPress}
       activeOpacity={0.7}
-      className="flex-row py-4 border-b border-gray-200 last:border-b-0"
+      style={[
+        styles.legalRow,
+        !isLast && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: borderColor,
+        },
+      ]}
     >
       <View
-        className="w-10 h-10 rounded-full items-center justify-center mr-4"
-        style={{ backgroundColor: color + '15' }}
+        style={[
+          styles.iconCircle,
+          { backgroundColor: withAlpha(color, 0.12) },
+        ]}
       >
-        <Feather name={icon as any} size={20} color={color} />
+        <Feather name={icon} size={20} color={color} />
       </View>
 
-      <View className="flex-1">
-        <Text className="font-rubik-medium text-gray-900">{title}</Text>
-        <Text className="text-sm font-rubik text-gray-500 mt-0.5">
+      <View style={styles.legalText}>
+        <Text style={[styles.legalTitle, { color: textColor }]}>{title}</Text>
+        <Text style={[styles.legalDescription, { color: subtitleColor }]}>
           {description}
         </Text>
       </View>
     </Wrapper>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  sectionCard: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+  },
+  infoLabel: {
+    fontFamily: 'Rubik-Regular',
+    flex: 1,
+  },
+  infoValue: {
+    fontFamily: 'Rubik-Medium',
+  },
+  legalRow: {
+    flexDirection: 'row',
+    paddingVertical: 14,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 16,
+  },
+  legalText: {
+    flex: 1,
+  },
+  legalTitle: {
+    fontFamily: 'Rubik-Medium',
+    fontSize: 15,
+  },
+  legalDescription: {
+    fontSize: 13,
+    fontFamily: 'Rubik-Regular',
+    marginTop: 2,
+  },
+});
 
 export default AppInfoScreen;

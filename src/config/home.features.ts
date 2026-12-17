@@ -1,8 +1,10 @@
+import { AppRouteName } from '../navigation/types';
+
 export interface FeatureConfig {
   icon: string;
   title: string;
   description: string;
-  route?: string;
+  route?: AppRouteName;
 }
 
 export const FEATURES: FeatureConfig[] = [
@@ -14,17 +16,20 @@ export const FEATURES: FeatureConfig[] = [
   },
   {
     icon: 'lock',
-    title: 'Authentication',
-    description: 'Manage login methods, passwords, and security options',
+    title: 'Security',
+    description: 'Manage biometric lock and authentication options',
+    route: 'Settings',
   },
   {
     icon: 'settings',
-    title: 'Settings',
-    description: 'Customize preferences, themes, and app behavior',
+    title: 'Preferences',
+    description: 'Customize appearance, themes, and app behavior',
+    route: 'Settings',
   },
   {
     icon: 'help-circle',
     title: 'Support',
-    description: 'Get help, contact support, or browse FAQs',
+    description: 'Get help, contact support, or browse docs',
+    route: 'Support',
   },
 ];
