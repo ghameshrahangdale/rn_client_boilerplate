@@ -1,40 +1,42 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
-import { useTheme } from '../context/ThemeContext';
-import Header from '../components/ui/Header';
+import React from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import Feather from 'react-native-vector-icons/Feather';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
+import { useTheme } from '../context/ThemeContext';
+import { useAppSelector } from '../store/hooks';
+import Header from '../components/ui/Header';
+import Card from '../components/ui/Card';
 import aboutConfig from '../config/about.config';
+import { withAlpha } from '../utils/color';
 
 const AboutUsScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { user } = useSelector((state: RootState) => state.auth);
-  const [photoURL] = useState(user?.photoURL || '');
+  const { user } = useAppSelector(state => state.auth);
 
   return (
-    <View className="flex-1 bg-gray-50">
-      {/* Header with avatar (same logic everywhere) */}
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="About Us"
-        avatarImageUrl={photoURL || undefined}
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        {/* About Card */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm mb-6">
-          <Text className="text-lg font-rubik-bold text-gray-900 mb-3">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card style={styles.sectionCard}>
+          <Text style={[styles.title, { color: colors.text }]}>
             About {aboutConfig.brandName}
           </Text>
 
-          <Text className="text-sm font-rubik text-gray-600 leading-6">
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
             {aboutConfig.description}
           </Text>
-        </View>
+        </Card>
 
-        {/* Features Card */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+        <Card>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Features Overview
           </Text>
 
@@ -43,9 +45,12 @@ const AboutUsScreen: React.FC = () => {
               key={index}
               title={feature}
               color={colors.primary}
+              textColor={colors.textSecondary}
+              borderColor={colors.border}
+              isLast={index === aboutConfig.features.length - 1}
             />
           ))}
-        </View>
+        </Card>
       </ScrollView>
     </View>
   );
@@ -54,21 +59,84 @@ const AboutUsScreen: React.FC = () => {
 interface FeatureRowProps {
   title: string;
   color: string;
+  textColor: string;
+  borderColor: string;
+  isLast: boolean;
 }
 
-const FeatureRow: React.FC<FeatureRowProps> = ({ title, color }) => (
-  <View className="flex-row items-start py-3 border-b border-gray-200 last:border-b-0">
+const FeatureRow: React.FC<FeatureRowProps> = ({
+  title,
+  color,
+  textColor,
+  borderColor,
+  isLast,
+}) => (
+  <View
+    style={[
+      styles.featureRow,
+      !isLast && {
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: borderColor,
+      },
+    ]}
+  >
     <View
-      className="w-6 h-6 rounded-full items-center justify-center mr-3 mt-0.5"
-      style={{ backgroundColor: color + '15' }}
+      style={[
+        styles.iconCircle,
+        { backgroundColor: withAlpha(color, 0.12) },
+      ]}
     >
       <Feather name="check" size={14} color={color} />
     </View>
 
-    <Text className="flex-1 text-sm font-rubik text-gray-700">
-      {title}
-    </Text>
+    <Text style={[styles.featureText, { color: textColor }]}>{title}</Text>
   </View>
 );
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  sectionCard: {
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 18,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 12,
+  },
+  description: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    lineHeight: 22,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 12,
+  },
+  iconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    marginTop: 2,
+  },
+  featureText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+  },
+});
 
 export default AboutUsScreen;

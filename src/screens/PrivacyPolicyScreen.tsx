@@ -1,33 +1,58 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import React from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import { useAppSelector } from '../store/hooks';
 import Header from '../components/ui/Header';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
+import Card from '../components/ui/Card';
 import legalConfig from '../config/legal.config';
-import Feather from 'react-native-vector-icons/Feather';
 
 const PrivacyPolicyScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { user } = useSelector((state: RootState) => state.auth);
-  const [photoURL] = useState(user?.photoURL || '');
+  const { user } = useAppSelector(state => state.auth);
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <Header title="Privacy Policy" avatarImageUrl={photoURL || undefined} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Header
+        title="Privacy Policy"
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card>
+          <Text style={[styles.title, { color: colors.text }]}>
             {legalConfig.privacyPolicy.title}
           </Text>
-          <Text className="text-sm font-rubik text-gray-500">
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
             {legalConfig.privacyPolicy.description}
           </Text>
-        </View>
+        </Card>
       </ScrollView>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  title: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  description: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    lineHeight: 22,
+  },
+});
 
 export default PrivacyPolicyScreen;

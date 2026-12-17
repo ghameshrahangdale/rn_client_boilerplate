@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, ActivityIndicator } from 'react-native';
-import { useTheme } from '../../context/ThemeContext'; 
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
 
 interface LoaderProps {
   size?: 'small' | 'large';
@@ -15,18 +15,28 @@ const Loader: React.FC<LoaderProps> = ({
 }) => {
   const { colors } = useTheme();
 
-  const containerClass = fullScreen
-    ? 'flex-1 justify-center items-center bg-white'
-    : 'py-8';
-
   return (
-    <View className={containerClass}>
-      <ActivityIndicator
-        size={size}
-        color={color || colors.primary}
-      />
+    <View
+      style={
+        fullScreen
+          ? [styles.fullScreen, { backgroundColor: colors.background }]
+          : styles.inline
+      }
+    >
+      <ActivityIndicator size={size} color={color || colors.primary} />
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  fullScreen: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inline: {
+    paddingVertical: 32,
+  },
+});
 
 export default Loader;

@@ -1,149 +1,100 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
 import { AuthService } from '../services/auth';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import { CommonActions, useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
-import { AuthStackParamList } from '../navigation/AuthNavigator';
-import Toast from 'react-native-toast-message';
+import Card from '../components/ui/Card';
+import ScreenContainer from '../components/ui/ScreenContainer';
 import Logo from '../components/common/Logo';
-
-type SignupScreenNavigationProp = StackNavigationProp<
-  AuthStackParamList,
-  'Signup'
->;
+import { useTheme } from '../context/ThemeContext';
+import { AuthStackNavProp } from '../navigation/types';
+import {
+  validateConfirmPassword,
+  validateEmail,
+  validatePassword,
+  validateRequired,
+} from '../utils/validation';
+import { withAlpha } from '../utils/color';
 
 const SignupScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const navigation = useNavigation<AuthStackNavProp>();
+
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
 
-  const navigation = useNavigation<SignupScreenNavigationProp>();
-
-  // Immediate email validation
   useEffect(() => {
-    if (email.length === 0) {
-      setErrors(prev => ({ ...prev, email: '' }));
-      return;
-    }
-
-    if (!email.includes('@')) {
-      setErrors(prev => ({ 
-        ...prev, 
-        email: 'Please include "@" in your email address' 
-      }));
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      setErrors(prev => ({ 
-        ...prev, 
-        email: 'Please enter a valid email address (e.g., name@example.com)' 
-      }));
-    } else {
-      setErrors(prev => ({ ...prev, email: '' }));
-    }
+    setErrors(prev => ({
+      ...prev,
+      email: email.length === 0 ? '' : validateEmail(email),
+    }));
   }, [email]);
 
-  // Immediate password validation
   useEffect(() => {
-    if (password.length === 0) {
-      setErrors(prev => ({ ...prev, password: '' }));
-      return;
-    }
-
-    const missingRequirements: string[] = [];
-
-    if (password.length < 6) {
-      missingRequirements.push('6 characters');
-    }
-
-    if (!/[A-Z]/.test(password)) {
-      missingRequirements.push('one uppercase letter');
-    }
-
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      missingRequirements.push('one special character (!@#$% etc.)');
-    }
-
-    if (missingRequirements.length > 0) {
-      setErrors(prev => ({ 
-        ...prev, 
-        password: `Must include: ${missingRequirements.join(', ')}` 
-      }));
-    } else {
-      setErrors(prev => ({ ...prev, password: '' }));
-    }
+    setErrors(prev => ({
+      ...prev,
+      password:
+        password.length === 0
+          ? ''
+          : validatePassword(password, { strict: true }),
+    }));
   }, [password]);
 
-  // Immediate confirm password validation
   useEffect(() => {
-    if (confirmPassword.length === 0) {
-      setErrors(prev => ({ ...prev, confirmPassword: '' }));
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setErrors(prev => ({ 
-        ...prev, 
-        confirmPassword: 'Passwords do not match. Please try again.' 
-      }));
-    } else {
-      setErrors(prev => ({ ...prev, confirmPassword: '' }));
-    }
+    setErrors(prev => ({
+      ...prev,
+      confirmPassword:
+        confirmPassword.length === 0
+          ? ''
+          : validateConfirmPassword(password, confirmPassword),
+    }));
   }, [password, confirmPassword]);
 
   const validateForm = () => {
-    const e: any = {};
-    
-    if (!displayName.trim()) {
-      e.displayName = 'Please enter your name';
-    }
-    
-    if (!email) {
-      e.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      e.email = 'Please enter a valid email address';
-    }
-    
-    if (!password) {
-      e.password = 'Password is required';
-    } else if (password.length < 6 || !/[A-Z]/.test(password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      // Use the same validation logic but with a cleaner message for final validation
-      const missing = [];
-      if (password.length < 6) missing.push('6 characters');
-      if (!/[A-Z]/.test(password)) missing.push('one uppercase letter');
-      if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) missing.push('one special character');
-      e.password = `Password must include: ${missing.join(', ')}`;
-    }
-    
-    if (password !== confirmPassword) {
-      e.confirmPassword = 'Passwords do not match';
+    const nextErrors: Record<string, string> = {};
+
+    const nameError = validateRequired(displayName, 'Full name');
+    if (nameError) {
+      nextErrors.displayName = nameError;
     }
 
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    const emailErr = validateEmail(email);
+    if (emailErr) {
+      nextErrors.email = emailErr;
+    }
+
+    const passwordErr = validatePassword(password, { strict: true });
+    if (passwordErr) {
+      nextErrors.password = passwordErr;
+    }
+
+    const confirmErr = validateConfirmPassword(password, confirmPassword);
+    if (confirmErr) {
+      nextErrors.confirmPassword = confirmErr;
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
 
   const handleSignup = async () => {
-    // Clear previous errors
     setSignupError(null);
-    
-    if (!validateForm()) return;
+
+    if (!validateForm()) {
+      return;
+    }
 
     setIsLoading(true);
-    
+
     try {
-      const res = await AuthService.signupWithEmail(email, password, displayName);
+      await AuthService.signupWithEmail(email, password, displayName);
       Toast.show({
         type: 'success',
         text1: 'Account created',
@@ -151,7 +102,6 @@ const SignupScreen: React.FC = () => {
       });
 
       navigation.navigate('Login');
-    
     } catch (err: any) {
       const message = err?.message || 'Signup failed';
       setSignupError(message);
@@ -167,99 +117,144 @@ const SignupScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View className="px-6">
-            <View className="bg-white rounded-3xl px-6 py-8 shadow-xl border border-gray-100">
+    <ScreenContainer scrollable keyboardAware centered>
+      <Card style={styles.card}>
+        <View style={styles.logoWrapper}>
+          <Logo size="xl" />
+        </View>
 
-              <View className="items-center mb-6">
-                <Logo size="xl" />
-              </View>
+        <Text style={[styles.title, { color: colors.text }]}>
+          Create your account
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          It takes less than a minute
+        </Text>
 
-              <Text className="text-2xl font-rubik-bold text-center text-gray-900">
-                Create your account
-              </Text>
-              <Text className="text-gray-500 text-center font-rubik mt-1 mb-8">
-                It takes less than a minute
-              </Text>
+        <Input
+          label="Full Name"
+          value={displayName}
+          onChangeText={value => {
+            setDisplayName(value);
+            if (errors.displayName) {
+              setErrors(prev => ({ ...prev, displayName: '' }));
+            }
+          }}
+          error={errors.displayName}
+          placeholder="John Doe"
+          autoCapitalize="words"
+        />
 
-              <Input
-                label="Full Name"
-                value={displayName}
-                onChangeText={setDisplayName}
-                error={errors.displayName}
-                placeholder="John Doe"
-              />
+        <Input
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          error={errors.email}
+          placeholder="eg. example@gmail.com"
+        />
 
-              <Input
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                error={errors.email}
-                placeholder="eg. example@gmail.com"
-              />
+        <Input
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          error={errors.password}
+          placeholder="••••••••"
+        />
 
-              <Input
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                error={errors.password}
-                placeholder="••••••••"
-              />
+        <Input
+          label="Confirm Password"
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          error={errors.confirmPassword}
+          placeholder="••••••••"
+        />
 
-              <Input
-                label="Confirm Password"
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry
-                error={errors.confirmPassword}
-                placeholder="••••••••"
-              />
+        <Button
+          title="Create Account"
+          onPress={handleSignup}
+          loading={isLoading}
+          fullWidth
+          style={styles.submitButton}
+        />
 
-              <Button
-                title="Create Account"
-                onPress={handleSignup}
-                loading={isLoading}
-                fullWidth
-                className="mt-4"
-              />
+        <View style={styles.footerRow}>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+            Already have an account?
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+            <Text style={[styles.footerLink, { color: colors.primary }]}>
+              Sign in
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-              <View className="flex-row justify-center mt-6">
-                <Text className="text-gray-600 font-rubik">
-                  Already have an account?
-                </Text>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('Login')}
-                >
-                  <Text className="text-blue-600 font-rubik-medium ml-1">
-                    Sign in
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {signupError && (
-                <View className="mt-4 bg-red-50 p-3 rounded-xl">
-                  <Text className="text-red-600 text-center font-rubik">
-                    {signupError}
-                  </Text>
-                </View>
-              )}
-            </View>
+        {signupError ? (
+          <View
+            style={[
+              styles.errorBox,
+              { backgroundColor: withAlpha(colors.error, 0.1) },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: colors.error }]}>
+              {signupError}
+            </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+        ) : null}
+      </Card>
+    </ScreenContainer>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  logoWrapper: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: 'Rubik-Bold',
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 28,
+  },
+  submitButton: {
+    marginTop: 12,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 24,
+  },
+  footerText: {
+    fontFamily: 'Rubik-Regular',
+  },
+  footerLink: {
+    fontFamily: 'Rubik-Medium',
+    marginLeft: 6,
+  },
+  errorBox: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 12,
+  },
+  errorText: {
+    textAlign: 'center',
+    fontFamily: 'Rubik-Regular',
+    fontSize: 13,
+  },
+});
 
 export default SignupScreen;

@@ -3,25 +3,14 @@ import { createStackNavigator } from '@react-navigation/stack';
 import BottomTabsNavigations from './BottomTabsNavigations';
 import AppInfoScreen from '../screens/AppInfoScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import LoginScreen from '../screens/LoginScreen';
 import HelpSupportScreen from '../screens/HelpSupportScreen';
 import AboutUsScreen from '../screens/AboutUsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import TermsScreen from '../screens/TermsScreen';
 import DocumentationScreen from '../screens/DocumentationScreen';
+import { AppStackParamList } from './types';
 
-export type AppStackParamList = {
-  Tabs: undefined;
-  Settings: undefined;
-  AppInfo: undefined;
-  MyProfile: undefined;
-  Login:undefined;
-  Support: undefined;
-  AboutUs: undefined;
-  PrivacyPolicy: undefined;
-  Terms: undefined;
-  Documentation: undefined;
-};
+export type { AppStackParamList };
 
 const Stack = createStackNavigator<AppStackParamList>();
 

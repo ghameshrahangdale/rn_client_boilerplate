@@ -1,8 +1,10 @@
+import { AppRouteName } from '../navigation/types';
+
 export interface QuickActionConfig {
   icon: string;
   title: string;
   subtitle: string;
-  route?: string;
+  route?: AppRouteName;
 }
 
 export const QUICK_ACTIONS: QuickActionConfig[] = [
@@ -34,6 +36,6 @@ export const QUICK_ACTIONS: QuickActionConfig[] = [
     icon: 'help-circle',
     title: 'Help & Support',
     subtitle: 'Get help or contact support',
-    route: 'HelpSupport',
+    route: 'Support',
   },
 ];

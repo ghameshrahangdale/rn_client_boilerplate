@@ -1,8 +1,10 @@
+import { AppRouteName } from '../navigation/types';
+
 export interface MenuItemConfig {
   icon: string;
   label: string;
   subtitle?: string;
-  route?: string;
+  route?: AppRouteName;
   action?: 'share';
 }
 
@@ -20,7 +22,7 @@ export const MENU_ITEMS: MenuItemConfig[] = [
     route: 'AppInfo',
   },
   {
-    icon: 'info', // or 'book-open'
+    icon: 'book-open',
     label: 'About Us',
     subtitle: 'Learn more about RNIgnite',
     route: 'AboutUs',

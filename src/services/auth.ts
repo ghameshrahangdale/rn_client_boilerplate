@@ -1,20 +1,21 @@
-// services/AuthService.ts
+// services/auth.ts
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { store } from '../store/store';
-import { setUser, setLoading, setError, logout, setSigningUp } from '../store/slices/authSlice';
+import {
+  setUser,
+  setLoading,
+  setError,
+  logout,
+  setSigningUp,
+} from '../store/slices/authSlice';
+import { resetSecurityState } from '../store/slices/securitySlice';
+import { User } from '../types';
+import { getGoogleCredential } from './googleSignIn';
+import { SecureStorage } from './secureStorage';
 
-// User type matching Firebase user structure
-export interface User {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  photoURL: string | null;
-  phoneNumber: string | null;
-  emailVerified: boolean;
-}
+export type { User };
 
-// Convert Firebase user to our User type
 const mapFirebaseUser = (firebaseUser: FirebaseAuthTypes.User): User => ({
   uid: firebaseUser.uid,
   email: firebaseUser.email,
@@ -25,73 +26,67 @@ const mapFirebaseUser = (firebaseUser: FirebaseAuthTypes.User): User => ({
 });
 
 export const AuthService = {
-  // Email/Password Login
   async loginWithEmail(email: string, password: string): Promise<void> {
     try {
-    store.dispatch(setSigningUp(false));
-
-      // store.dispatch(setLoading(true));
-      // store.dispatch(setError(null));
-      
-      const userCredential = await auth().signInWithEmailAndPassword(email, password);
+      store.dispatch(setSigningUp(false));
+      const userCredential = await auth().signInWithEmailAndPassword(
+        email.trim(),
+        password,
+      );
       const user = mapFirebaseUser(userCredential.user);
-      store.dispatch(setUser(user as any));
+      store.dispatch(setUser(user));
     } catch (error: any) {
       const errorCode = error?.code || error?.message || 'unknown-error';
       const errorMessage = this.getErrorMessage(errorCode);
-      // store.dispatch(setError(errorMessage));
-      // store.dispatch(setLoading(false));
+      store.dispatch(setError(errorMessage));
       throw new Error(errorMessage);
     }
   },
 
-  // Email/Password Signup
-async signupWithEmail(
-  email: string,
-  password: string,
-  displayName: string
-): Promise<void> {
-  try {
-   
+  async signupWithEmail(
+    email: string,
+    password: string,
+    displayName: string,
+  ): Promise<void> {
     store.dispatch(setSigningUp(true));
-    const userCredential = await auth().createUserWithEmailAndPassword(email, password);
-
-    console.log(userCredential);
-
-    await userCredential.user.updateProfile({
-      displayName: displayName,
-    });
-    await auth().signOut();
-    
-    return; 
-  } catch (error: any) {
-    const errorCode = error?.code || error?.message || 'unknown-error';
-    const errorMessage = this.getErrorMessage(errorCode);
-    
-    throw new Error(errorMessage);
-  }
-},
-
-  // Google Sign-In
-  async signInWithGoogle(): Promise<void> {
     try {
-      store.dispatch(setLoading(true));
-      
-      // Get the user's ID token
-      const signInResult = await GoogleSignin.signIn();
-      const idToken = signInResult.data?.idToken;
+      const userCredential = await auth().createUserWithEmailAndPassword(
+        email.trim(),
+        password,
+      );
 
-      if (!idToken) {
-        throw new Error('Failed to get ID token from Google Sign-In');
-      }
+      await userCredential.user.updateProfile({
+        displayName: displayName.trim(),
+      });
+      await auth().signOut();
+    } catch (error: any) {
+      const errorCode = error?.code || error?.message || 'unknown-error';
+      const errorMessage = this.getErrorMessage(errorCode);
+      store.dispatch(setError(errorMessage));
+      throw new Error(errorMessage);
+    } finally {
+      store.dispatch(setSigningUp(false));
+    }
+  },
 
-      // Create a Google credential with the token
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+  async resetPassword(email: string): Promise<void> {
+    try {
+      await auth().sendPasswordResetEmail(email.trim());
+    } catch (error: any) {
+      const errorCode = error?.code || error?.message || 'unknown-error';
+      const errorMessage = this.getErrorMessage(errorCode);
+      throw new Error(errorMessage);
+    }
+  },
 
-      // Sign in with the credential
+  async signInWithGoogle(): Promise<void> {
+    store.dispatch(setSigningUp(false));
+    store.dispatch(setLoading(true));
+    try {
+      const googleCredential = await getGoogleCredential();
       const userCredential = await auth().signInWithCredential(googleCredential);
       const user = mapFirebaseUser(userCredential.user);
-      store.dispatch(setUser(user as any));
+      store.dispatch(setUser(user));
     } catch (error: any) {
       const errorCode = error?.code || error?.message || 'unknown-error';
       const errorMessage = this.getErrorMessage(errorCode);
@@ -101,39 +96,40 @@ async signupWithEmail(
     }
   },
 
-  // Logout
   async logout(): Promise<void> {
     try {
-      // Sign out from Firebase
       await auth().signOut();
-      
+
       try {
-        // Sign out from Google if applicable
         await GoogleSignin.signOut();
-      } catch (error) {
-        // Ignore Google sign out errors
+      } catch {
+        // Ignore Google sign out errors when user signed in via email/password
       }
-      
-      // Clear user from Redux
+
+      try {
+        await SecureStorage.clearSecurityFlags();
+      } catch {
+        // Ignore secure storage cleanup errors on logout
+      }
+
+      store.dispatch(resetSecurityState());
       store.dispatch(logout());
     } catch (error: any) {
-      store.dispatch(setError(error.message));
-      throw new Error(error.message);
+      const message = error?.message || 'Failed to sign out';
+      store.dispatch(setError(message));
+      throw new Error(message);
     }
   },
 
-  // Clear error
   clearError(): void {
     store.dispatch(setError(null));
   },
 
-  // Get current user from Redux store
   getCurrentUser(): User | null {
     const state = store.getState();
     return state.auth.user;
   },
 
-  // Error message mapper
   getErrorMessage(errorCode: string): string {
     const errorMessages: Record<string, string> = {
       'auth/invalid-email': 'Invalid email address',
@@ -143,7 +139,8 @@ async signupWithEmail(
       'auth/invalid-credential': 'Incorrect email or password',
       'auth/email-already-in-use': 'Email already in use',
       'auth/weak-password': 'Password should be at least 6 characters',
-      'auth/network-request-failed': 'Network error. Please check your connection',
+      'auth/network-request-failed':
+        'Network error. Please check your connection',
       'auth/too-many-requests': 'Too many attempts. Please try again later',
       'auth/account-exists-with-different-credential':
         'Account already exists with different credentials',
@@ -153,6 +150,14 @@ async signupWithEmail(
       return 'Incorrect email or password';
     }
 
-    return errorMessages[errorCode] || 'An error occurred. Please try again.';
-  }
+    if (errorMessages[errorCode]) {
+      return errorMessages[errorCode];
+    }
+
+    if (errorCode && !errorCode.startsWith('auth/') && errorCode !== 'unknown-error') {
+      return errorCode;
+    }
+
+    return 'An error occurred. Please try again.';
+  },
 };

@@ -11,14 +11,30 @@ export interface AuthState {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isSigningUp: boolean;
   error: string | null;
 }
+
+export interface SecurityState {
+  biometricEnabled: boolean;
+  biometricRequired: boolean;
+  biometricAvailable: boolean;
+  biometricType: string;
+  isLoaded: boolean;
+}
+
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface ThemeColors {
   primary: string;
   secondary: string;
   background: string;
+  surface: string;
+  surfaceMuted: string;
+  border: string;
   text: string;
+  textSecondary: string;
+  textMuted: string;
   error: string;
   success: string;
   warning: string;
