@@ -1,63 +1,40 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
-import { useTheme } from '../context/ThemeContext';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
-import { AuthStackParamList } from '../navigation/AuthNavigator';
+import Toast from 'react-native-toast-message';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import ScreenContainer from '../components/ui/ScreenContainer';
 import Logo from '../components/common/Logo';
-import Toast from 'react-native-toast-message';
+import { useTheme } from '../context/ThemeContext';
+import { AuthStackNavProp } from '../navigation/types';
 import { AuthService } from '../services/auth';
-
-type ForgotPasswordNavProp = StackNavigationProp<
-  AuthStackParamList,
-  'ForgotPassword'
->;
+import { validateEmail } from '../utils/validation';
 
 const ForgotPasswordScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const navigation = useNavigation<AuthStackNavProp>();
+
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const { colors } = useTheme();
-  const navigation = useNavigation<ForgotPasswordNavProp>();
-
-  const validateForm = () => {
-    let valid = true;
-
-    if (!email) {
-      setEmailError('Email is required');
-      valid = false;
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      setEmailError('Invalid email');
-      valid = false;
-    } else {
-      setEmailError('');
-    }
-
-    return valid;
-  };
-
   const handleResetPassword = async () => {
-    if (!validateForm()) return;
+    const nextEmailError = validateEmail(email);
+    setEmailError(nextEmailError);
+    if (nextEmailError) {
+      return;
+    }
 
     try {
       setIsLoading(true);
-
-    //   await AuthService.resetPassword(email);
+      await AuthService.resetPassword(email.trim());
 
       Toast.show({
         type: 'success',
         text1: 'Email Sent',
-        text2: 'Password reset link sent to your email 📧',
+        text2: 'Password reset link sent to your email',
       });
 
       navigation.goBack();
@@ -65,7 +42,7 @@ const ForgotPasswordScreen: React.FC = () => {
       Toast.show({
         type: 'error',
         text1: 'Reset Failed',
-        text2: error.message || 'Something went wrong',
+        text2: error?.message || 'Something went wrong',
       });
     } finally {
       setIsLoading(false);
@@ -73,66 +50,86 @@ const ForgotPasswordScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+    <ScreenContainer scrollable keyboardAware centered>
+      <Card style={styles.card}>
+        <View style={styles.logoWrapper}>
+          <Logo size="xl" />
+        </View>
+
+        <Text style={[styles.title, { color: colors.text }]}>
+          Forgot Password?
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Enter your email to reset your password
+        </Text>
+
+        <Input
+          label="Email"
+          value={email}
+          onChangeText={value => {
+            setEmail(value);
+            if (emailError) {
+              setEmailError('');
+            }
+          }}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          returnKeyType="done"
+          onSubmitEditing={handleResetPassword}
+          error={emailError}
+        />
+
+        <Button
+          title="Send Reset Link"
+          onPress={handleResetPassword}
+          loading={isLoading}
+          fullWidth
+        />
+
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
         >
-          <View className="px-6">
-            {/* Card */}
-            <View className="bg-white rounded-3xl px-6 py-8 shadow-xl border border-gray-100">
-              
-              {/* Logo */}
-              <View className="items-center mb-6">
-                <Logo size="xl" />
-              </View>
-
-              {/* Title */}
-              <Text className="text-2xl font-rubik-bold text-gray-900 text-center">
-                Forgot Password?
-              </Text>
-              <Text className="text-gray-500 text-center font-rubik mt-1 mb-8">
-                Enter your email to reset your password
-              </Text>
-
-              {/* Email Input */}
-              <Input
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                error={emailError}
-              />
-
-              {/* Reset Button */}
-              <Button
-                title="Send Reset Link"
-                onPress={handleResetPassword}
-                loading={isLoading}
-                fullWidth
-              />
-
-              {/* Back to Login */}
-              <TouchableOpacity
-                onPress={() => navigation.goBack()}
-                className="mt-6 self-center"
-              >
-                <Text className="text-blue-600 font-rubik-medium">
-                  Back to Sign In
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+          <Text style={[styles.backText, { color: colors.primary }]}>
+            Back to Sign In
+          </Text>
+        </TouchableOpacity>
+      </Card>
+    </ScreenContainer>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  logoWrapper: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: 'Rubik-Bold',
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 28,
+  },
+  backButton: {
+    marginTop: 24,
+    alignSelf: 'center',
+  },
+  backText: {
+    fontFamily: 'Rubik-Medium',
+    fontSize: 14,
+  },
+});
 
 export default ForgotPasswordScreen;

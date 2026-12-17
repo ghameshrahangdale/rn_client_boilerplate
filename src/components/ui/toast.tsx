@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import Toast from 'react-native-toast-message';
+import { ToastConfig, BaseToastProps } from 'react-native-toast-message';
 import Logo from '../common/Logo';
 
 const shadow = {
@@ -11,10 +11,10 @@ const shadow = {
   elevation: 8,
 };
 
-export const toastConfig = {
-  success: ({ text1, text2 }: any) => (
+export const toastConfig: ToastConfig = {
+  success: ({ text1, text2 }: BaseToastProps) => (
     <View
-      style={[shadow]}
+      style={shadow}
       className="w-[90%] bg-white rounded-xl px-3 py-2 flex-row items-center"
     >
       <Logo size="sm" />
@@ -23,7 +23,10 @@ export const toastConfig = {
           {text1}
         </Text>
         {text2 ? (
-          <Text className="text-gray-600 font-rubik text-xs mt-0.5" numberOfLines={2}>
+          <Text
+            className="text-gray-600 font-rubik text-xs mt-0.5"
+            numberOfLines={2}
+          >
             {text2}
           </Text>
         ) : null}
@@ -31,9 +34,9 @@ export const toastConfig = {
     </View>
   ),
 
-  error: ({ text1, text2 }: any) => (
+  error: ({ text1, text2 }: BaseToastProps) => (
     <View
-      style={[shadow]}
+      style={shadow}
       className="w-[90%] bg-white rounded-xl px-3 py-2 flex-row items-center"
     >
       <Logo size="sm" />
@@ -42,7 +45,10 @@ export const toastConfig = {
           {text1}
         </Text>
         {text2 ? (
-          <Text className="text-gray-600 font-rubik text-xs mt-0.5" numberOfLines={2}>
+          <Text
+            className="text-gray-600 font-rubik text-xs mt-0.5"
+            numberOfLines={2}
+          >
             {text2}
           </Text>
         ) : null}
@@ -50,9 +56,9 @@ export const toastConfig = {
     </View>
   ),
 
-  info: ({ text1, text2 }: any) => (
+  info: ({ text1, text2 }: BaseToastProps) => (
     <View
-      style={[shadow]}
+      style={shadow}
       className="w-[90%] bg-white rounded-xl px-3 py-2 flex-row items-center"
     >
       <Logo size="sm" />
@@ -61,7 +67,10 @@ export const toastConfig = {
           {text1}
         </Text>
         {text2 ? (
-          <Text className="text-gray-600 font-rubik text-xs mt-0.5" numberOfLines={2}>
+          <Text
+            className="text-gray-600 font-rubik text-xs mt-0.5"
+            numberOfLines={2}
+          >
             {text2}
           </Text>
         ) : null}

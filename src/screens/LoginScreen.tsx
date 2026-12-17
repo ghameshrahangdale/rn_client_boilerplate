@@ -1,26 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
-import { useTheme } from '../context/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
-import { AuthStackParamList } from '../navigation/AuthNavigator';
-import { configureGoogleSignIn, signInWithGoogle } from '../services/googleSignIn';
+import Card from '../components/ui/Card';
+import ScreenContainer from '../components/ui/ScreenContainer';
 import Logo from '../components/common/Logo';
-import Toast from 'react-native-toast-message';
+import { useTheme } from '../context/ThemeContext';
+import { AuthStackNavProp } from '../navigation/types';
+import { configureGoogleSignIn } from '../services/googleSignIn';
 import { AuthService } from '../services/auth';
-
-type LoginScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'Login'>;
+import { validateEmail, validatePassword } from '../utils/validation';
+import { withAlpha } from '../utils/color';
 
 const LoginScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const navigation = useNavigation<AuthStackNavProp>();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -29,68 +26,63 @@ const LoginScreen: React.FC = () => {
   const [emailLoading, setEmailLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { colors } = useTheme();
-  const navigation = useNavigation<LoginScreenNavigationProp>();
-
   useEffect(() => {
     configureGoogleSignIn();
   }, []);
 
-  // Clear errors when user starts typing
-  useEffect(() => {
-    if (email) setEmailError('');
-    if (password) setPasswordError('');
-    if (error) setError('');
-  }, [email, password]);
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    if (emailError) {
+      setEmailError('');
+    }
+    if (error) {
+      setError('');
+    }
+  };
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+    if (passwordError) {
+      setPasswordError('');
+    }
+    if (error) {
+      setError('');
+    }
+  };
 
   const validateForm = () => {
-    let valid = true;
+    const nextEmailError = validateEmail(email);
+    const nextPasswordError = validatePassword(password);
 
-    if (!email) {
-      setEmailError('Email is required');
-      valid = false;
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      setEmailError('Invalid email');
-      valid = false;
-    } else setEmailError('');
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
 
-    if (!password) {
-      setPasswordError('Password is required');
-      valid = false;
-    } else if (password.length < 6) {
-      setPasswordError('Min 6 characters');
-      valid = false;
-    } else setPasswordError('');
-
-    return valid;
+    return !nextEmailError && !nextPasswordError;
   };
 
   const handleLogin = async () => {
-    if (!validateForm()) return;
-    
+    if (!validateForm()) {
+      return;
+    }
+
     try {
-      
       setEmailLoading(true);
       setError('');
 
       await AuthService.loginWithEmail(email, password);
-      // If login is successful, show success message
       Toast.show({
         type: 'success',
         text1: 'Login Successful',
-        text2: 'Welcome back 👋',
-        
+        text2: 'Welcome back',
       });
-    } catch (error: any) {
-      console.log(error);
-      
-      setError(error.message);
-      
-      // Show error toast
+    } catch (err: any) {
+      const message = err?.message || 'Login failed';
+      setError(message);
+
       Toast.show({
         type: 'error',
         text1: 'Login Failed',
-        text2: error.message,
+        text2: message,
       });
     } finally {
       setEmailLoading(false);
@@ -102,151 +94,191 @@ const LoginScreen: React.FC = () => {
       setGoogleLoading(true);
       setError('');
 
-      const credential = await signInWithGoogle();
-      if (!credential) {
-        Toast.show({
-          type: 'error',
-          text1: 'Sign In Cancelled',
-          text2: 'Google sign in was cancelled',
-        });
-        return;
-      }
-      
       await AuthService.signInWithGoogle();
-      
-      // If login is successful, show success message
+
       Toast.show({
         type: 'success',
         text1: 'Login Successful',
-        text2: 'Welcome back 👋',
+        text2: 'Welcome back',
       });
-    } catch (error: any) {
-      setError(error.message || 'Failed to sign in with Google');
-      
-      // Show error toast
+    } catch (err: any) {
+      const message = err?.message || 'Failed to sign in with Google';
+      setError(message);
+
       Toast.show({
         type: 'error',
         text1: 'Google Login Failed',
-        text2: error.message || 'Failed to sign in with Google',
+        text2: message,
       });
     } finally {
       setGoogleLoading(false);
     }
   };
 
-  useEffect(() => {
-    return () => {
-      setError('');
-    };
-  }, []);
-
   return (
-    <View className="flex-1 bg-gray-50">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+    <ScreenContainer scrollable keyboardAware centered>
+      <Card style={styles.card}>
+        <View style={styles.logoWrapper}>
+          <Logo size="xl" />
+        </View>
+
+        <Text style={[styles.title, { color: colors.text }]}>
+          Sign in to your account
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Welcome back, let's continue
+        </Text>
+
+        <Input
+          label="Email"
+          value={email}
+          onChangeText={handleEmailChange}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          returnKeyType="next"
+          error={emailError}
+        />
+
+        <Input
+          label="Password"
+          value={password}
+          onChangeText={handlePasswordChange}
+          placeholder="••••••••"
+          secureTextEntry
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+          error={passwordError}
+        />
+
+        <TouchableOpacity
+          style={styles.forgotLink}
+          onPress={() => navigation.navigate('ForgotPassword')}
         >
-          <View className="px-6">
-            {/* Card */}
-            <View className="bg-white rounded-3xl px-6 py-8 shadow-xl border border-gray-100">
-              
-              {/* Logo */}
-              <View className="items-center mb-6">
-                <Logo size="xl" />
-              </View>
+          <Text style={[styles.linkText, { color: colors.primary }]}>
+            Forgot password?
+          </Text>
+        </TouchableOpacity>
 
-              {/* Title */}
-              <Text className="text-2xl font-rubik-bold text-gray-900 text-center">
-                Sign in to your account
-              </Text>
-              <Text className="text-gray-500 text-center font-rubik mt-1 mb-8">
-                Welcome back, let's continue
-              </Text>
+        <Button
+          title="Sign In"
+          onPress={handleLogin}
+          loading={emailLoading}
+          disabled={googleLoading}
+          fullWidth
+        />
 
-              {/* Inputs */}
-              <Input
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                error={emailError}
-              />
+        <View style={styles.dividerRow}>
+          <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          <Text style={[styles.dividerText, { color: colors.textMuted }]}>
+            OR
+          </Text>
+          <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+        </View>
 
-              <Input
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="••••••••"
-                secureTextEntry
-                error={passwordError}
-              />
+        <Button
+          title="Continue with Google"
+          onPress={handleGoogleLogin}
+          loading={googleLoading}
+          disabled={emailLoading}
+          variant="outline"
+          fullWidth
+        />
 
-              {/* Forgot */}
-              <TouchableOpacity 
-                className="self-end mb-6"
-                onPress={() => navigation.navigate('ForgotPassword')}
-              >
-                <Text className="text-sm text-blue-600 font-rubik">
-                  Forgot password?
-                </Text>
-              </TouchableOpacity>
+        <View style={styles.footerRow}>
+          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+            Don't have an account?
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+            <Text style={[styles.footerLink, { color: colors.primary }]}>
+              Sign up
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-              {/* Login Button */}
-              <Button
-                title="Sign In"
-                onPress={handleLogin}
-                loading={emailLoading}
-                fullWidth
-              />
-
-              {/* Divider */}
-              <View className="flex-row items-center my-6">
-                <View className="flex-1 h-px bg-gray-200" />
-                <Text className="mx-3 text-gray-400 font-rubik text-sm">OR</Text>
-                <View className="flex-1 h-px bg-gray-200" />
-              </View>
-
-              {/* Google */}
-              <Button
-                title="Continue with Google"
-                onPress={handleGoogleLogin}
-                loading={googleLoading}
-                variant="outline"
-                fullWidth
-              />
-
-              {/* Signup */}
-              <View className="flex-row justify-center mt-6">
-                <Text className="text-gray-600 font-rubik">
-                  Don't have an account?
-                </Text>
-                <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-                  <Text className="text-blue-600 font-rubik-medium ml-1">
-                    Sign up
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Error Display */}
-              {error && (
-                <View className="mt-4 bg-red-50 p-3 rounded-xl">
-                  <Text className="text-red-600 text-center font-rubik">
-                    {error}
-                  </Text>
-                </View>
-              )}
-            </View>
+        {error ? (
+          <View
+            style={[
+              styles.errorBox,
+              { backgroundColor: withAlpha(colors.error, 0.1) },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: colors.error }]}>
+              {error}
+            </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+        ) : null}
+      </Card>
+    </ScreenContainer>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 32,
+  },
+  logoWrapper: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontFamily: 'Rubik-Bold',
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 28,
+  },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
+  },
+  linkText: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Medium',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    fontFamily: 'Rubik-Regular',
+    fontSize: 13,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 24,
+  },
+  footerText: {
+    fontFamily: 'Rubik-Regular',
+  },
+  footerLink: {
+    fontFamily: 'Rubik-Medium',
+    marginLeft: 6,
+  },
+  errorBox: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 12,
+  },
+  errorText: {
+    textAlign: 'center',
+    fontFamily: 'Rubik-Regular',
+    fontSize: 13,
+  },
+});
 
 export default LoginScreen;

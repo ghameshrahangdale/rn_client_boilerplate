@@ -5,14 +5,9 @@ import SignupScreen from '../screens/SignupScreen';
 import SplashScreen from '../screens/SplashScreen';
 import AppInfoScreen from '../screens/AppInfoScreen';
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
+import { AuthStackParamList } from './types';
 
-export type AuthStackParamList = {
-  Splash: undefined;
-  Login: undefined;
-  Signup: undefined;
-  AppInfo: undefined;
-  ForgotPassword: undefined;
-};
+export type { AuthStackParamList };
 
 const Stack = createStackNavigator<AuthStackParamList>();
 
@@ -22,7 +17,6 @@ const AuthNavigator: React.FC = () => {
       initialRouteName="Login"
       screenOptions={{
         headerShown: false,
-        cardStyle: { backgroundColor: 'white' },
       }}
     >
       <Stack.Screen name="Splash" component={SplashScreen} />

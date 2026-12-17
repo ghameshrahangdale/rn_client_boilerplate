@@ -1,51 +1,70 @@
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import { GoogleAuthProvider } from 'firebase/auth';
-import { store } from '../store/store';
-import { setSigningUp } from '../store/slices/authSlice';
+import { Platform } from 'react-native';
+import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
+import {
+  GoogleSignin,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+import { env } from '../config/env';
+import { logger } from '../utils/logger';
+
+let isConfigured = false;
 
 export const configureGoogleSignIn = () => {
-  GoogleSignin.configure({ 
-    webClientId: '533489391926-07aqn2mdo5ngs0bgtiilb0thd48hke5b.apps.googleusercontent.com', // Required for Android
-    // iosClientId: 'YOUR_IOS_CLIENT_ID.apps.googleusercontent.com', 
-    offlineAccess: false, 
-    forceCodeForRefreshToken: true,
+  if (!env.googleWebClientId) {
+    logger.warn(
+      'googleWebClientId is not configured. Update src/config/env.ts or environment config before using Google Sign-In.',
+    );
+    return;
+  }
+
+  GoogleSignin.configure({
+    webClientId: env.googleWebClientId,
+    ...(env.googleIosClientId ? { iosClientId: env.googleIosClientId } : {}),
+    offlineAccess: false,
   });
+  isConfigured = true;
 };
 
-export const signInWithGoogle = async () => {
-  try {
-    store.dispatch(setSigningUp(false));
-    // Check if Google Play Services are available (Android only)
-    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-    
-    // Get user's ID token
-    const response = await GoogleSignin.signIn();
-    const idToken = response.data?.idToken;
-    
-    if (!idToken) {
-      throw new Error('Failed to retrieve ID token');
+export const getGoogleCredential =
+  async (): Promise<FirebaseAuthTypes.AuthCredential> => {
+    if (!isConfigured) {
+      configureGoogleSignIn();
     }
-    
-    // Create a Google credential with the token
-    const googleCredential = GoogleAuthProvider.credential(idToken);
-    
-    return googleCredential;
-  } catch (error: any) {
-    let errorMessage = 'Google sign in failed';
-    
-    if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-      errorMessage = 'Sign in cancelled';
-    } else if (error.code === statusCodes.IN_PROGRESS) {
-      errorMessage = 'Sign in already in progress';
-    } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-      errorMessage = 'Google Play Services not available';
-    } else {
-      console.error('Google Sign-In Error:', error);
+
+    if (!env.googleWebClientId) {
+      throw new Error(
+        'Google Sign-In is not configured. Add your Google Web Client ID in src/config/env.ts first.',
+      );
     }
-    
-    throw new Error(errorMessage);
-  }
-};
+
+    try {
+      if (Platform.OS === 'android') {
+        await GoogleSignin.hasPlayServices({
+          showPlayServicesUpdateDialog: true,
+        });
+      }
+
+      const response = await GoogleSignin.signIn();
+      const idToken = response.data?.idToken;
+
+      if (!idToken) {
+        throw new Error('Failed to retrieve Google ID token');
+      }
+
+      return auth.GoogleAuthProvider.credential(idToken);
+    } catch (error: any) {
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        throw new Error('Sign in cancelled');
+      }
+      if (error?.code === statusCodes.IN_PROGRESS) {
+        throw new Error('Sign in already in progress');
+      }
+      if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        throw new Error('Google Play Services not available');
+      }
+      throw new Error(error?.message || 'Google sign in failed');
+    }
+  };
 
 export const isSignedInWithGoogle = async () => {
   const currentUser = await GoogleSignin.getCurrentUser();

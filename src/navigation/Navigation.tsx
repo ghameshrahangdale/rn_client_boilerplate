@@ -1,44 +1,79 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../hooks/useAuth';
+import React, { useEffect } from 'react';
+import { isSensorAvailable } from '@sbaiahmed1/react-native-biometrics';
+import { useAuth, useAuthListener } from '../hooks/useAuth';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { hydrateSecurityState } from '../store/slices/securitySlice';
+import { SecureStorage, SECURITY_KEYS } from '../services/secureStorage';
 import AuthNavigator from './AuthNavigator';
 import AppStackNavigator from './AppStackNavigator';
 import SplashScreen from '../screens/SplashScreen';
 import BiometricGate from '../screens/BiometricGateScreen';
-import { useBiometricAuth } from '../hooks/useBiometricAuth';
 
 const Navigation: React.FC = () => {
+  const dispatch = useAppDispatch();
+  useAuthListener();
+
   const { isAuthenticated, isLoading, isSigningUp } = useAuth();
-  const { isBiometricEnabled, loadBiometricSettings } = useBiometricAuth();
-  const [isBiometricLoaded, setIsBiometricLoaded] = useState(false);
+  const isSecurityLoaded = useAppSelector(state => state.security.isLoaded);
 
-  // Load biometric settings
   useEffect(() => {
-    const loadSettings = async () => {
-      await loadBiometricSettings();
-      setIsBiometricLoaded(true);
-    };
-    
-    loadSettings();
-  }, []);
+    let isMounted = true;
 
-  // Show splash screen while loading
-  if (isLoading || !isBiometricLoaded) {
+    const loadSecurityConfig = async () => {
+      try {
+        const [enabled, required, sensorInfo] = await Promise.all([
+          SecureStorage.getItem(SECURITY_KEYS.BIOMETRIC_ENABLED),
+          SecureStorage.getItem(SECURITY_KEYS.BIOMETRIC_REQUIRED),
+          isSensorAvailable().catch(() => ({
+            available: false,
+            biometryType: '',
+          })),
+        ]);
+
+        if (!isMounted) {
+          return;
+        }
+
+        dispatch(
+          hydrateSecurityState({
+            biometricEnabled: enabled === 'true',
+            biometricRequired: required === 'true',
+            biometricAvailable: Boolean(sensorInfo.available),
+            biometricType: sensorInfo.biometryType || 'Biometrics',
+          }),
+        );
+      } catch {
+        if (!isMounted) {
+          return;
+        }
+        dispatch(
+          hydrateSecurityState({
+            biometricEnabled: false,
+            biometricRequired: false,
+            biometricAvailable: false,
+            biometricType: 'Biometrics',
+          }),
+        );
+      }
+    };
+
+    loadSecurityConfig();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [dispatch]);
+
+  if (isLoading || !isSecurityLoaded) {
     return <SplashScreen />;
   }
 
-  // Handle authentication states
   if (!isAuthenticated || isSigningUp) {
     return <AuthNavigator />;
   }
 
-  // Wrap authenticated app with biometric gate
   return (
-    <BiometricGate
-      onAuthSuccess={() => {
-        // This callback is called when biometric auth succeeds
-        console.log('Biometric authentication successful');
-      }}
-    >
+    <BiometricGate>
       <AppStackNavigator />
     </BiometricGate>
   );

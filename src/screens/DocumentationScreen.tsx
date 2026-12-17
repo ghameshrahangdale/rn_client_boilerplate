@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, Alert, Linking } from 'react-native';
+import React from 'react';
+import { View, Text, ScrollView, Alert, Linking, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
+import { useAppSelector } from '../store/hooks';
 import Header from '../components/ui/Header';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
-import legalConfig from '../config/legal.config';
+import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import legalConfig from '../config/legal.config';
 
 const DocumentationScreen: React.FC = () => {
   const { colors } = useTheme();
-  const { user } = useSelector((state: RootState) => state.auth);
-  const [photoURL] = useState(user?.photoURL || '');
+  const { user } = useAppSelector(state => state.auth);
 
   const handleOpenDocs = async () => {
-    if (!legalConfig.documentation.link) return;
+    if (!legalConfig.documentation.link) {
+      return;
+    }
     try {
       await Linking.openURL(legalConfig.documentation.link);
     } catch {
@@ -22,28 +23,60 @@ const DocumentationScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
-      <Header title="Documentation" avatarImageUrl={photoURL || undefined} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Header
+        title="Documentation"
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <View className="bg-white rounded-2xl p-5 shadow-sm">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card>
+          <Text style={[styles.title, { color: colors.text }]}>
             {legalConfig.documentation.title}
           </Text>
-          <Text className="text-sm font-rubik text-gray-500 mb-6">
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
             {legalConfig.documentation.description}
           </Text>
 
-          {legalConfig.documentation.link && (
+          {legalConfig.documentation.link ? (
             <Button
               title={legalConfig.documentation.buttonText || 'Open Docs'}
               onPress={handleOpenDocs}
+              style={styles.button}
             />
-          )}
-        </View>
+          ) : null}
+        </Card>
       </ScrollView>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  title: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  description: {
+    fontSize: 14,
+    fontFamily: 'Rubik-Regular',
+    lineHeight: 22,
+    marginBottom: 24,
+  },
+  button: {
+    marginTop: 4,
+  },
+});
 
 export default DocumentationScreen;

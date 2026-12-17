@@ -1,14 +1,6 @@
 // store/slices/authSlice.ts
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { User } from '../../types'; 
-
-interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  isSigningUp: boolean;
-  error: string | null;
-}
+import { AuthState, User } from '../../types';
 
 const initialState: AuthState = {
   user: null,

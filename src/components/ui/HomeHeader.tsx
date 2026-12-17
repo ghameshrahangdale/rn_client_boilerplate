@@ -5,18 +5,21 @@ import {
   StyleProp,
   ViewStyle,
   TouchableOpacity,
+  StyleSheet,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { AppStackNavProp } from '../../navigation/types';
+import { appConfig } from '../../config/env';
 import Avatar from './Avatar';
 import Logo from '../common/Logo';
-import { name as clientName } from '../../../app.json';
 
 interface HomeHeaderProps {
   avatarImageUrl?: string;
   avatarName?: string;
   avatarEmail?: string;
-  avatarSize?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | number;
+  avatarSize?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
   style?: StyleProp<ViewStyle>;
 }
 
@@ -28,7 +31,8 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({
   style,
 }) => {
   const { colors } = useTheme();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<AppStackNavProp>();
+  const insets = useSafeAreaInsets();
 
   const handleAvatarPress = () => {
     navigation.navigate('Tabs', {
@@ -39,46 +43,60 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({
   return (
     <View
       style={[
+        styles.container,
         {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          backgroundColor: '#fff',
-          elevation: 1,
+          paddingTop: insets.top + 12,
+          backgroundColor: colors.surface,
+          borderBottomColor: colors.border,
         },
         style,
       ]}
     >
-      {/* Left: Logo + App Name */}
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={styles.leftRow}>
         <Logo size="md" />
-        <Text
-          style={{
-            marginLeft: 8,
-            fontSize: 16, // ✅ match Header title size
-            fontFamily: 'Rubik-Medium',
-            color: colors.text,
-          }}
-        >
-          {clientName}
+        <Text style={[styles.title, { color: colors.text }]}>
+          {appConfig.displayName}
         </Text>
       </View>
 
-      {/* Right: Avatar */}
-      {(avatarName || avatarEmail || avatarImageUrl) && (
-        <TouchableOpacity onPress={handleAvatarPress} activeOpacity={0.7}>
+      {avatarName || avatarEmail || avatarImageUrl ? (
+        <TouchableOpacity
+          onPress={handleAvatarPress}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Open account menu"
+        >
           <Avatar
             name={avatarName}
             email={avatarEmail}
             imageUrl={avatarImageUrl || undefined}
-            size={avatarSize as any} // md by default → same height
+            size={avatarSize}
           />
         </TouchableOpacity>
-      )}
+      ) : null}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    elevation: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  leftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  title: {
+    marginLeft: 8,
+    fontSize: 16,
+    fontFamily: 'Rubik-Medium',
+  },
+});
 
 export default HomeHeader;

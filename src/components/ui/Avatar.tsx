@@ -1,16 +1,23 @@
 import React from 'react';
-import { View, Text, Image, StyleProp, ViewStyle } from 'react-native';
+import {
+  View,
+  Text,
+  Image,
+  StyleProp,
+  ViewStyle,
+  StyleSheet,
+} from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 type AvatarSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
 
 interface AvatarProps {
-  name?: string;         // User display name
-  email?: string;        // User email (fallback initial)
-  imageUrl?: string;     // Profile image url
-  size?: AvatarSize;     // Predefined sizes
-  customSize?: number;   // Custom width/height in px
-  style?: StyleProp<ViewStyle>; // Additional style
+  name?: string;
+  email?: string;
+  imageUrl?: string;
+  size?: AvatarSize;
+  customSize?: number;
+  style?: StyleProp<ViewStyle>;
 }
 
 const SIZE_MAP: Record<AvatarSize, number> = {
@@ -42,13 +49,12 @@ const Avatar: React.FC<AvatarProps> = ({
   return (
     <View
       style={[
+        styles.container,
         {
           width: avatarSize,
           height: avatarSize,
           borderRadius: avatarSize / 2,
           backgroundColor: colors.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
         },
         style,
       ]}
@@ -64,18 +70,23 @@ const Avatar: React.FC<AvatarProps> = ({
           resizeMode="cover"
         />
       ) : (
-        <Text
-          style={{
-            color: '#fff',
-            fontSize: avatarSize / 2.5,
-            fontWeight: '700',
-          }}
-        >
+        <Text style={[styles.initial, { fontSize: avatarSize / 2.5 }]}>
           {initial}
         </Text>
       )}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initial: {
+    color: '#FFFFFF',
+    fontFamily: 'Rubik-Bold',
+  },
+});
 
 export default Avatar;

@@ -7,36 +7,37 @@ import {
   Alert,
   Share,
   Platform,
+  StyleSheet,
 } from 'react-native';
-import { useSelector } from 'react-redux';
-import { RootState } from '../store/store';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
+import Toast from 'react-native-toast-message';
+import { getApplicationName, getBundleId } from 'react-native-device-info';
+import { useAppSelector } from '../store/hooks';
 import { useTheme } from '../context/ThemeContext';
+import { AppStackNavProp } from '../navigation/types';
 import Header from '../components/ui/Header';
 import Avatar from '../components/ui/Avatar';
-import Toast from 'react-native-toast-message';
+import Card from '../components/ui/Card';
 import ConfirmationPopup from '../components/ui/ConfirmationPopup';
 import { AuthService } from '../services/auth';
-import { getApplicationName } from 'react-native-device-info';
-
-import { MENU_ITEMS } from '../config/menu.config';
+import { MENU_ITEMS, MenuItemConfig } from '../config/menu.config';
 
 const MenuScreen: React.FC = () => {
-  const { user } = useSelector((state: RootState) => state.auth);
-  const navigation = useNavigation<any>();
+  const { user } = useAppSelector(state => state.auth);
+  const navigation = useNavigation<AppStackNavProp>();
   const { colors } = useTheme();
 
-  const [photoURL] = useState(user?.photoURL || '');
   const [showLogout, setShowLogout] = useState(false);
 
   const handleShareApp = async () => {
     try {
       const appName = getApplicationName();
+      const bundleId = getBundleId();
       const message =
         Platform.OS === 'android'
-          ? `Check out ${appName} on Google Play Store: https://play.google.com/store/apps/details?id=rn_boilerplate`
-          : `Check out ${appName} on App Store: https://apps.apple.com/app/id`;
+          ? `Check out ${appName} on Google Play Store: https://play.google.com/store/apps/details?id=${bundleId}`
+          : `Check out ${appName}`;
 
       await Share.share({ message });
     } catch {
@@ -44,9 +45,17 @@ const MenuScreen: React.FC = () => {
     }
   };
 
-  const handleMenuPress = (item: any) => {
+  const handleMenuPress = (item: MenuItemConfig) => {
     if (item.route) {
-      navigation.navigate(item.route);
+      if (
+        item.route === 'Settings' ||
+        item.route === 'Account' ||
+        item.route === 'Home'
+      ) {
+        navigation.navigate('Tabs', { screen: item.route });
+      } else {
+        navigation.navigate(item.route);
+      }
       return;
     }
 
@@ -76,30 +85,40 @@ const MenuScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-gray-50">
-      {/* Header */}
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="Account & Menu"
-        avatarImageUrl={photoURL || undefined}
+        showBack={false}
+        avatarName={user?.displayName || undefined}
+        avatarEmail={user?.email || undefined}
+        avatarImageUrl={user?.photoURL || undefined}
       />
 
-      <ScrollView>
-        {/* Profile Card */}
-        <View className="bg-white mx-4 mt-6 p-5 rounded-2xl shadow-sm flex-row items-center">
-          <Avatar imageUrl={photoURL || undefined} size="xl" />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <Card style={styles.profileCard}>
+          <Avatar
+            name={user?.displayName || undefined}
+            email={user?.email || undefined}
+            imageUrl={user?.photoURL || undefined}
+            size="xl"
+          />
 
-          <View className="ml-4 flex-1">
-            <Text className="text-xl font-rubik-bold text-gray-900">
+          <View style={styles.profileInfo}>
+            <Text style={[styles.profileName, { color: colors.text }]}>
               {user?.displayName || 'User'}
             </Text>
-            <Text className="text-sm font-rubik text-gray-500 mt-1">
+            <Text
+              style={[styles.profileEmail, { color: colors.textSecondary }]}
+            >
               {user?.email}
             </Text>
           </View>
-        </View>
+        </Card>
 
-        {/* Menu Items */}
-        <View className="bg-white mx-4 mt-6 rounded-2xl shadow-sm overflow-hidden">
+        <Card style={styles.menuCard}>
           {MENU_ITEMS.map((item, index) => (
             <MenuItem
               key={index}
@@ -107,24 +126,27 @@ const MenuScreen: React.FC = () => {
               label={item.label}
               subtitle={item.subtitle}
               color={colors.primary}
+              textColor={colors.text}
+              subtitleColor={colors.textSecondary}
+              borderColor={colors.border}
+              isLast={index === MENU_ITEMS.length - 1}
               onPress={() => handleMenuPress(item)}
             />
           ))}
-        </View>
+        </Card>
 
-
-        {/* Logout */}
-        <View className="bg-white mx-4 mt-6 rounded-2xl shadow-sm">
+        <Card style={styles.logoutCard}>
           <TouchableOpacity
             onPress={() => setShowLogout(true)}
-            className="flex-row items-center px-5 py-4"
+            style={styles.logoutButton}
+            activeOpacity={0.75}
           >
             <Feather name="log-out" size={20} color={colors.error} />
-            <Text className="ml-4 text-red-500 font-rubik-medium">
+            <Text style={[styles.logoutText, { color: colors.error }]}>
               Logout
             </Text>
           </TouchableOpacity>
-        </View>
+        </Card>
       </ScrollView>
 
       <ConfirmationPopup
@@ -142,44 +164,120 @@ const MenuScreen: React.FC = () => {
   );
 };
 
-const MenuItem = ({
-  icon,
-  label,
-  subtitle,
-  onPress,
-  color,
-}: {
+interface MenuItemProps {
   icon: string;
   label: string;
   subtitle?: string;
   onPress?: () => void;
   color: string;
+  textColor: string;
+  subtitleColor: string;
+  borderColor: string;
+  isLast: boolean;
+}
+
+const MenuItem: React.FC<MenuItemProps> = ({
+  icon,
+  label,
+  subtitle,
+  onPress,
+  color,
+  textColor,
+  subtitleColor,
+  borderColor,
+  isLast,
 }) => (
   <TouchableOpacity
     onPress={onPress}
-    className="flex-row items-center px-5 py-4 border-b border-gray-200 last:border-b-0"
+    activeOpacity={0.7}
+    style={[
+      styles.menuItem,
+      !isLast && {
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: borderColor,
+      },
+    ]}
   >
-    <Feather name={icon as any} size={20} color={color} />
+    <Feather name={icon} size={20} color={color} />
 
-    <View className="ml-4 flex-1">
-      <Text className="text-gray-800 font-rubik">
-        {label}
-      </Text>
+    <View style={styles.menuItemText}>
+      <Text style={[styles.menuLabel, { color: textColor }]}>{label}</Text>
 
       {subtitle ? (
-        <Text className="text-xs text-gray-500 font-rubik mt-0.5">
+        <Text style={[styles.menuSubtitle, { color: subtitleColor }]}>
           {subtitle}
         </Text>
       ) : null}
     </View>
 
-    <Feather
-      name="chevron-right"
-      size={18}
-      color="#9CA3AF"
-    />
+    <Feather name="chevron-right" size={18} color={subtitleColor} />
   </TouchableOpacity>
 );
 
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 28,
+    gap: 16,
+  },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  profileInfo: {
+    marginLeft: 16,
+    flex: 1,
+  },
+  profileName: {
+    fontSize: 20,
+    fontFamily: 'Rubik-Bold',
+  },
+  profileEmail: {
+    fontSize: 13,
+    fontFamily: 'Rubik-Regular',
+    marginTop: 4,
+  },
+  menuCard: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  menuItemText: {
+    marginLeft: 16,
+    flex: 1,
+  },
+  menuLabel: {
+    fontFamily: 'Rubik-Medium',
+    fontSize: 15,
+  },
+  menuSubtitle: {
+    fontSize: 12,
+    fontFamily: 'Rubik-Regular',
+    marginTop: 2,
+  },
+  logoutCard: {
+    padding: 0,
+    overflow: 'hidden',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  logoutText: {
+    marginLeft: 16,
+    fontFamily: 'Rubik-Medium',
+    fontSize: 15,
+  },
+});
 
 export default MenuScreen;

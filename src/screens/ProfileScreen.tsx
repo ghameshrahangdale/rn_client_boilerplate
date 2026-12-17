@@ -4,26 +4,29 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  StyleSheet,
 } from 'react-native';
-import { useSelector } from 'react-redux';
-import { RootState, store } from '../store/store';
+import auth from '@react-native-firebase/auth';
+import Toast from 'react-native-toast-message';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { useTheme } from '../context/ThemeContext';
+import { setUser } from '../store/slices/authSlice';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Loader from '../components/ui/Loader';
 import Avatar from '../components/ui/Avatar';
 import Header from '../components/ui/Header';
-import auth from '@react-native-firebase/auth'; // <-- Import from react-native-firebase
-import { setUser } from '../store/slices/authSlice';
-import Toast from 'react-native-toast-message';
+import Card from '../components/ui/Card';
+import { validateRequired } from '../utils/validation';
 
 const ProfileScreen: React.FC = () => {
-  const { user } = useSelector((state: RootState) => state.auth);
+  const dispatch = useAppDispatch();
+  const { user } = useAppSelector(state => state.auth);
   const { colors } = useTheme();
 
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [photoURL, setPhotoURL] = useState(user?.photoURL || '');
+  const [nameError, setNameError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -35,91 +38,103 @@ const ProfileScreen: React.FC = () => {
   }, [user]);
 
   const handleSaveProfile = async () => {
-  const currentUser = auth().currentUser;
-  if (!currentUser) return;
-
-  try {
-    setIsLoading(true);
-
-    await currentUser.updateProfile({
-      displayName,
-      photoURL: photoURL || null,
-    });
-
-    await currentUser.reload();
-
-    const refreshedUser = auth().currentUser;
-
-    if (refreshedUser) {
-      store.dispatch(
-        setUser({
-          uid: refreshedUser.uid,
-          email: refreshedUser.email,
-          displayName: refreshedUser.displayName,
-          photoURL: refreshedUser.photoURL,
-          phoneNumber: refreshedUser.phoneNumber,
-          emailVerified: refreshedUser.emailVerified,
-        })
-      );
+    const nextNameError = validateRequired(displayName, 'Display name');
+    setNameError(nextNameError);
+    if (nextNameError) {
+      return;
     }
 
-    Toast.show({
-      type: 'success',
-      text1: 'Profile Updated',
-      text2: 'Your profile was updated successfully',
-    });
+    const currentUser = auth().currentUser;
+    if (!currentUser) {
+      return;
+    }
 
-    setIsEditing(false);
-  } catch (error: any) {
-    console.error('Update profile error:', error);
+    try {
+      setIsLoading(true);
 
-    Toast.show({
-      type: 'error',
-      text1: 'Update Failed',
-      text2: error.message || 'Failed to update profile',
-    });
-  } finally {
-    setIsLoading(false);
-  }
-};
+      await currentUser.updateProfile({
+        displayName: displayName.trim(),
+        photoURL: photoURL.trim() || null,
+      });
+
+      await currentUser.reload();
+
+      const refreshedUser = auth().currentUser;
+
+      if (refreshedUser) {
+        dispatch(
+          setUser({
+            uid: refreshedUser.uid,
+            email: refreshedUser.email,
+            displayName: refreshedUser.displayName,
+            photoURL: refreshedUser.photoURL,
+            phoneNumber: refreshedUser.phoneNumber,
+            emailVerified: refreshedUser.emailVerified,
+          }),
+        );
+      }
+
+      Toast.show({
+        type: 'success',
+        text1: 'Profile Updated',
+        text2: 'Your profile was updated successfully',
+      });
+
+      setIsEditing(false);
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Update Failed',
+        text2: error?.message || 'Failed to update profile',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleCancelEdit = () => {
     setIsEditing(false);
+    setNameError('');
     setDisplayName(user?.displayName || '');
     setPhotoURL(user?.photoURL || '');
   };
 
-  if (!user) return <Loader fullScreen />;
+  if (!user) {
+    return <Loader fullScreen />;
+  }
 
   return (
-    <View className="flex-1 bg-gray-50">
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="Profile"
+        avatarName={user.displayName || undefined}
+        avatarEmail={user.email || undefined}
         avatarImageUrl={photoURL || user.photoURL || undefined}
       />
 
-      <ScrollView contentContainerStyle={{ padding: 24 }}>
-        {/* Avatar */}
-        <View className="items-center mb-8">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.avatarSection}>
           <Avatar
-            imageUrl={photoURL || user?.photoURL || undefined}
+            name={user.displayName || undefined}
+            email={user.email || undefined}
+            imageUrl={photoURL || user.photoURL || undefined}
             size="3xl"
           />
 
-          {!isEditing && (
+          {!isEditing ? (
             <TouchableOpacity onPress={() => setIsEditing(true)}>
-              <Text
-                className="font-rubik-medium mt-3"
-                style={{ color: colors.primary }}
-              >
+              <Text style={[styles.editLink, { color: colors.primary }]}>
                 Edit Profile
               </Text>
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
 
-        {/* Profile Details */}
-        <View className="bg-white rounded-2xl p-5 shadow-sm mb-6">
-          <Text className="text-base font-rubik-bold text-gray-900 mb-4">
+        <Card style={styles.card}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
             Personal Information
           </Text>
 
@@ -128,49 +143,75 @@ const ProfileScreen: React.FC = () => {
               <Input
                 label="Display Name"
                 value={displayName}
-                onChangeText={setDisplayName}
+                onChangeText={value => {
+                  setDisplayName(value);
+                  if (nameError) {
+                    setNameError('');
+                  }
+                }}
                 placeholder="Enter your name"
-                className="mb-4"
+                autoCapitalize="words"
+                error={nameError}
               />
               <Input
                 label="Profile Photo URL"
                 value={photoURL}
                 onChangeText={setPhotoURL}
                 placeholder="Enter photo URL"
-                className="mb-2"
               />
-              <Text className="text-xs text-gray-500 mt-2">
-                Note: Phone numbers cannot be updated here. Use the phone authentication flow to change your phone number.
+              <Text style={[styles.note, { color: colors.textMuted }]}>
+                Note: Phone numbers cannot be updated here. Use the phone
+                authentication flow to change your phone number.
               </Text>
             </>
           ) : (
             <>
-              <InfoRow label="Name" value={user.displayName || 'Not set'} />
-              <InfoRow label="Email" value={user.email || 'Not set'} />
-              {user.phoneNumber && (
-                <InfoRow label="Phone" value={user.phoneNumber} />
-              )}
+              <InfoRow
+                label="Name"
+                value={user.displayName || 'Not set'}
+                labelColor={colors.textSecondary}
+                valueColor={colors.text}
+                borderColor={colors.border}
+              />
+              <InfoRow
+                label="Email"
+                value={user.email || 'Not set'}
+                labelColor={colors.textSecondary}
+                valueColor={colors.text}
+                borderColor={colors.border}
+              />
+              {user.phoneNumber ? (
+                <InfoRow
+                  label="Phone"
+                  value={user.phoneNumber}
+                  labelColor={colors.textSecondary}
+                  valueColor={colors.text}
+                  borderColor={colors.border}
+                />
+              ) : null}
               <InfoRow
                 label="Email Verified"
                 value={user.emailVerified ? 'Verified' : 'Not Verified'}
+                labelColor={colors.textSecondary}
                 valueColor={user.emailVerified ? colors.success : colors.error}
+                borderColor={colors.border}
+                isLast
               />
             </>
           )}
-        </View>
+        </Card>
 
-        {/* Actions */}
         {isEditing ? (
-          <View className="flex-row gap-4">
+          <View style={styles.actionsRow}>
             <Button
               title="Cancel"
               variant="outline"
-              className="flex-1"
+              style={styles.flexButton}
               onPress={handleCancelEdit}
             />
             <Button
               title="Save Changes"
-              className="flex-1"
+              style={styles.flexButton}
               loading={isLoading}
               onPress={handleSaveProfile}
             />
@@ -190,23 +231,82 @@ const ProfileScreen: React.FC = () => {
 const InfoRow = ({
   label,
   value,
+  labelColor,
   valueColor,
+  borderColor,
+  isLast = false,
 }: {
   label: string;
   value: string;
-  valueColor?: string;
+  labelColor: string;
+  valueColor: string;
+  borderColor: string;
+  isLast?: boolean;
 }) => (
-  <View className="flex-row py-3 border-b border-gray-200 last:border-b-0">
-    <Text className="text-gray-500 font-rubik mr-2">
-      {label}
-    </Text>
-    <Text
-      className="font-rubik-medium"
-      style={{ color: valueColor || '#374151' }}
-    >
-      {value}
-    </Text>
+  <View
+    style={[
+      styles.infoRow,
+      !isLast && {
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: borderColor,
+      },
+    ]}
+  >
+    <Text style={[styles.infoLabel, { color: labelColor }]}>{label}</Text>
+    <Text style={[styles.infoValue, { color: valueColor }]}>{value}</Text>
   </View>
 );
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 24,
+  },
+  avatarSection: {
+    alignItems: 'center',
+    marginBottom: 28,
+  },
+  editLink: {
+    fontFamily: 'Rubik-Medium',
+    marginTop: 12,
+    fontSize: 15,
+  },
+  card: {
+    marginBottom: 24,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontFamily: 'Rubik-Bold',
+    marginBottom: 16,
+  },
+  note: {
+    fontSize: 12,
+    fontFamily: 'Rubik-Regular',
+    marginTop: 4,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+  },
+  infoLabel: {
+    fontFamily: 'Rubik-Regular',
+    marginRight: 12,
+  },
+  infoValue: {
+    fontFamily: 'Rubik-Medium',
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  flexButton: {
+    flex: 1,
+  },
+});
 
 export default ProfileScreen;

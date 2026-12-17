@@ -1,85 +1,119 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator } from 'react-native';
+import {
+  TouchableOpacity,
+  Text,
+  ActivityIndicator,
+  StyleSheet,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'outline' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
   className?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
 const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
   variant = 'primary',
+  size = 'md',
   loading = false,
   disabled = false,
   fullWidth = false,
   className = '',
+  style,
 }) => {
   const { colors } = useTheme();
 
-  const getButtonStyle = () => {
-    switch (variant) {
-      case 'secondary':
-        return 'bg-green-500';
-      case 'outline':
-        return 'border border-blue-500 bg-transparent';
-      case 'danger':
-        return 'bg-red-500';
-      case 'primary':
-      default:
-        return 'bg-blue-500';
-    }
-  };
+  const backgroundColor =
+    variant === 'secondary'
+      ? colors.secondary
+      : variant === 'danger'
+        ? colors.error
+        : variant === 'outline'
+          ? 'transparent'
+          : colors.primary;
 
-  const getTextStyle = () => {
-    switch (variant) {
-      case 'outline':
-        return 'text-blue-500';
-      default:
-        return 'text-white';
-    }
-  };
+  const textColor = variant === 'outline' ? colors.primary : '#FFFFFF';
+
+  const sizeStyle =
+    size === 'sm'
+      ? styles.sizeSm
+      : size === 'lg'
+        ? styles.sizeLg
+        : styles.sizeMd;
 
   return (
     <TouchableOpacity
-      className={`py-4 px-6 rounded-lg font-rubik ${
-        fullWidth ? 'w-full' : ''
-      } ${getButtonStyle()} ${
-        disabled || loading ? 'opacity-50' : ''
-      } ${className}`}
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.8}
-      style={{
-        ...(variant === 'secondary' && { backgroundColor: colors.secondary }),
-        ...(variant === 'primary' && { backgroundColor: colors.primary }),
-        ...(variant === 'danger' && { backgroundColor: colors.error }),
-        ...(variant === 'outline' && { 
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      className={className}
+      style={[
+        styles.base,
+        sizeStyle,
+        fullWidth && styles.fullWidth,
+        variant === 'outline' && styles.outlineBorder,
+        {
+          backgroundColor,
           borderColor: colors.primary,
-          backgroundColor: 'transparent'
-        }),
-      }}
+        },
+        (disabled || loading) && styles.disabled,
+        style,
+      ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'outline' ? colors.primary : 'white'} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text 
-          className={`text-center font-rubik-medium text-md ${getTextStyle()}`}
-          style={{
-            ...(variant === 'outline' && { color: colors.primary })
-          }}
-        >
-          {title}
-        </Text>
+        <Text style={[styles.text, { color: textColor }]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
 };
+
+const styles = StyleSheet.create({
+  base: {
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outlineBorder: {
+    borderWidth: 1,
+  },
+  sizeSm: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  sizeMd: {
+    paddingVertical: 14,
+    paddingHorizontal: 22,
+  },
+  sizeLg: {
+    paddingVertical: 16,
+    paddingHorizontal: 26,
+  },
+  fullWidth: {
+    width: '100%',
+  },
+  disabled: {
+    opacity: 0.5,
+  },
+  text: {
+    textAlign: 'center',
+    fontFamily: 'Rubik-Medium',
+    fontSize: 15,
+  },
+});
 
 export default Button;
